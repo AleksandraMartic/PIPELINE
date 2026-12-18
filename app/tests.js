@@ -67,18 +67,39 @@ async function testJustesse(fichiers, cle, sortie) {
   sortie(`SCORE : ${bons}/${total}` + (total ? ` (${Math.round((100 * bons) / total)} %)` : ""));
 }
 
+// --- différences entre lectures ---
+function differences(versions) {
+  // versions : [{ n: nombre de fois, obj: réponse }], la plus fréquente en premier
+  const lignes = [];
+  const base = versions[0].obj;
+  for (const v of versions.slice(1)) {
+    const cles = new Set([...Object.keys(base), ...Object.keys(v.obj)]);
+    for (const c of cles) {
+      const a = JSON.stringify(base[c]);
+      const b = JSON.stringify(v.obj[c]);
+      if (a !== b) lignes.push(`   différence (${v.n}×) : ${c} : ${a} → ${b}`);
+    }
+  }
+  return lignes;
+}
+// --- fin différences ---
+
 async function testStabilite(fichiers, cle, sortie, nom = "05-facture-menuiserie.pdf", fois = 10) {
   const fichier = fichiers.find((f) => f.name === nom);
   if (!fichier) return sortie(`✗ stabilité : ${nom} non choisi`);
   const reponses = new Map();
   for (let i = 1; i <= fois; i++) {
     sortie(`   lecture ${i}/${fois}…`);
-    const texte = JSON.stringify(await extraire(fichier, "facture", cle));
-    reponses.set(texte, (reponses.get(texte) || 0) + 1);
+    const obj = await extraire(fichier, "facture", cle);
+    const texte = JSON.stringify(obj);
+    const deja = reponses.get(texte);
+    if (deja) deja.n += 1;
+    else reponses.set(texte, { n: 1, obj });
   }
-  const meilleur = Math.max(...reponses.values());
-  sortie(`STABILITÉ (${nom}) : ${meilleur}/${fois} réponses identiques` +
-    (reponses.size > 1 ? ` (${reponses.size} versions différentes)` : ""));
+  const versions = [...reponses.values()].sort((a, b) => b.n - a.n);
+  sortie(`STABILITÉ (${nom}) : ${versions[0].n}/${fois} réponses identiques` +
+    (versions.length > 1 ? ` (${versions.length} versions différentes)` : ""));
+  if (versions.length > 1) for (const ligne of differences(versions)) sortie(ligne);
 }
 
 function installer() {
