@@ -1,3 +1,4 @@
+import { lireCle } from "./fournisseur.js";
 import { trier } from "./tri.js";
 import { extraire } from "./extraction.js";
 import { REFERENCE } from "./reference.js";
@@ -113,7 +114,7 @@ function installer() {
   const pre = section.querySelector("#resultat-tests");
   const sortie = (ligne) => { pre.textContent += ligne + "\n"; };
   section.querySelector("#lancer-tests").addEventListener("click", async () => {
-    const cle = document.querySelector("#cle")?.value || "";
+    const cle = lireCle();
     const fichiers = [...section.querySelector("#fichiers-test").files];
     pre.textContent = "";
     if (!cle) return sortie("Collez d'abord la clé dans le champ en haut de la page.");

@@ -1,9 +1,8 @@
 import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
 import jsQR from "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/+esm";
+import { lire } from "./fournisseur.js";
 pdfjs.GlobalWorkerOptions.workerSrc =
   "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
-
-const MODELE = "gpt-6-luna";
 
 const nombre = { type: ["number", "null"] };
 const texte = { type: ["string", "null"] };
@@ -45,11 +44,11 @@ const SCHEMAS = {
 
 const CONSIGNES = {
   facture:
-    "Lis cette facture. Donne le fournisseur, la date, le numéro de facture, " +
+    "Lis cette facture. Donne le fournisseur, la date (format JJ.MM.AAAA), le numéro de facture, " +
     "le montant HT, la TVA (en montant) et le montant TTC. " +
     "Les montants sont des nombres, sans devise. Si une information est absente ou incertaine, mets null : n'invente rien.",
   offre:
-    "Lis cette offre. Donne le fournisseur, la date, la durée de validité, " +
+    "Lis cette offre. Donne le fournisseur, la date (format JJ.MM.AAAA), la validité (format JJ.MM.AAAA si c'est une date), " +
     "et chaque ligne avec sa désignation, sa quantité et son prix. " +
     "Les prix sont des nombres, sans devise. Si une information est absente ou incertaine, mets null : n'invente rien.",
 };
@@ -85,43 +84,7 @@ async function lireQR(fichier) {
   return null;
 }
 
-// --- Le reste : lu par le modèle (API Responses, PDF en entrée) ---
-
-function enBase64(fichier) {
-  return new Promise((resolve, reject) => {
-    const lecteur = new FileReader();
-    lecteur.onload = () => resolve(lecteur.result); // "data:application/pdf;base64,..."
-    lecteur.onerror = () => reject(lecteur.error);
-    lecteur.readAsDataURL(fichier);
-  });
-}
-
-async function lireAvecModele(fichier, type, cle) {
-  const reponse = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${cle}` },
-    body: JSON.stringify({
-      model: MODELE,
-      input: [
-        {
-          role: "user",
-          content: [
-            { type: "input_file", filename: fichier.name, file_data: await enBase64(fichier) },
-            { type: "input_text", text: CONSIGNES[type] },
-          ],
-        },
-      ],
-      text: { format: { type: "json_schema", name: type, strict: true, schema: SCHEMAS[type] } },
-    }),
-  });
-  if (!reponse.ok) throw new Error(`API ${reponse.status} : ${await reponse.text()}`);
-  const json = await reponse.json();
-  const contenus = (json.output || []).flatMap((o) => o.content || []);
-  if (contenus.some((c) => c.type === "refusal")) throw new Error("Le modèle a refusé de répondre");
-  const sortie = contenus.find((c) => c.type === "output_text");
-  if (!sortie) throw new Error("Pas de réponse du modèle");
-  return JSON.parse(sortie.text);
-}
+// --- Le reste : lu par le modèle (OpenAI ou Infomaniak, voir fournisseur.js) ---
 
 export async function extraire(fichier, type, cle) {
   const resultat = {};
@@ -136,7 +99,7 @@ export async function extraire(fichier, type, cle) {
   }
   try {
     if (!cle) throw new Error("Pas de clé");
-    Object.assign(resultat, await lireAvecModele(fichier, type, cle));
+    Object.assign(resultat, await lire(fichier, type, CONSIGNES[type], SCHEMAS[type], cle));
   } catch (erreur) {
     console.warn(fichier.name, erreur);
     resultat.erreur = String(erreur.message || erreur);
