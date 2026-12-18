@@ -1,9 +1,10 @@
 import { trier } from "./tri.js";
 import { extraire } from "./extraction.js";
 import { controler } from "./controle.js";
+import { lireCle } from "./fournisseur.js";
 
 document.querySelector("#pdfs").addEventListener("change", async (e) => {
-  const cle = document.querySelector("#cle").value;
+  const cle = lireCle();
   for (const fichier of e.target.files) {
     const type = await trier(fichier, cle);
     const donnees = await extraire(fichier, type, cle);

@@ -1,4 +1,4 @@
-// Bonus 2 : connexion Infomaniak (liste des modèles du produit)
+// Réglages du fournisseur d'IA : OpenAI (clé en haut de la page) ou Infomaniak
 const API = "/infomaniak";
 
 async function listerModeles(jeton, produit, sortie) {
@@ -7,20 +7,21 @@ async function listerModeles(jeton, produit, sortie) {
   });
   const texte = await r.text();
   if (!r.ok) return sortie(`Erreur ${r.status} : ${texte.slice(0, 300)}`);
-  let donnees;
-  try { donnees = JSON.parse(texte); } catch { return sortie(texte.slice(0, 500)); }
-  const liste = Array.isArray(donnees.data) ? donnees.data : [];
-  if (!liste.length) return sortie(JSON.stringify(donnees).slice(0, 800));
+  const liste = JSON.parse(texte).data || [];
   sortie(`${liste.length} modèles :`);
-  for (const m of liste) sortie(" - " + (m.id || JSON.stringify(m)));
+  for (const m of liste) sortie(" - " + m.id);
 }
 
 function installer() {
   const section = document.createElement("section");
   section.innerHTML =
-    "<h2>Infomaniak</h2>" +
+    "<h2>Fournisseur d'IA</h2>" +
+    '<p><label>Fournisseur <select id="fournisseur">' +
+    '<option value="openai">OpenAI (clé en haut de la page)</option>' +
+    '<option value="infomaniak">Infomaniak</option></select></label></p>' +
     '<p><label>Jeton Infomaniak <input id="jeton-ik" type="password" autocomplete="off"></label></p>' +
     '<p><label>Product ID <input id="produit-ik" type="text" value="115270"></label></p>' +
+    '<p><label>Modèle <input id="modele-ik" type="text" size="45" value="mistralai/Mistral-Small-4-119B-2603"></label></p>' +
     '<button id="lister-modeles">Lister les modèles</button><pre id="resultat-ik"></pre>';
   document.body.append(section);
   const pre = section.querySelector("#resultat-ik");
